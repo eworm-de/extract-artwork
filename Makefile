@@ -8,8 +8,12 @@ CP	:= cp
 RM	:= rm
 
 # flags
-CFLAGS	+= -std=c11 -O2 -fPIC -Wall -Werror
-CFLAGS	+= $(shell pkg-config --cflags --libs libavformat libavutil)
+CFLAGS_EXTRA	+= -std=c11 -O2 -fPIC -Wall -Werror
+CFLAGS_EXTRA	+= $(shell pkg-config --cflags --libs libavformat libavutil)
+CFLAGS_MAGIC	:= $(shell pkg-config --cflags --libs libmagic 2>/dev/null)
+ifneq ($(CFLAGS_MAGIC),)
+CFLAGS_EXTRA	+= -DHAVE_MAGIC $(CFLAGS_MAGIC)
+endif
 LDFLAGS	+= -Wl,-z,now -Wl,-z,relro -pie
 
 # this is just a fallback in case you do not use git but downloaded
@@ -20,7 +24,7 @@ VERSION ?= $(shell git describe --long 2>/dev/null || echo $(DISTVER))
 all: extract-artwork README.html
 
 extract-artwork: extract-artwork.c
-	$(CC) extract-artwork.c $(CFLAGS) $(LDFLAGS) -o extract-artwork
+	$(CC) extract-artwork.c $(CFLAGS) $(CFLAGS_EXTRA) $(LDFLAGS) -o extract-artwork
 
 README.html: README.md
 	$(MD) README.md > README.html

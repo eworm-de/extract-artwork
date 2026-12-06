@@ -20,6 +20,12 @@
 #include <stdlib.h>
 
 #include <libavformat/avformat.h>
+#ifdef HAVE_MAGIC
+#include <magic.h>
+#endif /* HAVE_MAGIC */
+
+/* global variables */
+char *program = NULL;
 
 int main(int argc, char **argv) {
 	unsigned int i, j;
@@ -27,11 +33,29 @@ int main(int argc, char **argv) {
 	char * album_art_file = NULL;
 	AVPacket pkt;
 	AVFormatContext * pFormatCtx;
+#ifdef HAVE_MAGIC
+	magic_t magic = NULL;
+#endif /* HAVE_MAGIC */
+
+	program = argv[0];
 
 	if (argc < 2) {
 		printf("usage: %s file1.mp3 [file2.mp3 ...]\n", argv[0]);
 		return EXIT_FAILURE;
 	}
+
+#ifdef HAVE_MAGIC
+	if ((magic = magic_open(MAGIC_MIME_TYPE)) == NULL) {
+		fprintf(stderr, "%s: Could not initialize magic library.\n", program);
+		goto out40;
+	}
+
+	if (magic_load(magic, NULL) != 0) {
+		fprintf(stderr, "%s: Could not load magic database: %s\n", program, magic_error(magic));
+		magic_close(magic);
+		goto out30;
+	}
+#endif /* HAVE_MAGIC */
 
 	/* libav */
 #if LIBAVFORMAT_VERSION_INT < AV_VERSION_INT(58, 9, 100)
@@ -44,16 +68,28 @@ int main(int argc, char **argv) {
 	pFormatCtx = avformat_alloc_context();
 
 	for (i = 1; i < argc; i++) {
-		if (avformat_open_input(&pFormatCtx, argv[i], NULL, NULL) != 0) {
-			fprintf(stderr, "%s: failed to open file for reading", argv[i]);
+#ifdef HAVE_MAGIC
+		const char *magic_mime;
+
+		if ((magic_mime = magic_file(magic, argv[i])) == NULL) {
+			fprintf(stderr, "%s: We did not get a MIME type...\n", program);
+			goto next;
+		} 
+
+		/* Are there more mime-types supporting embedded artwork? Tell me! */
+		if (strcmp(magic_mime, "audio/flac") != 0 &&
+		    strcmp(magic_mime, "audio/mp4") != 0 &&
+		    strcmp(magic_mime, "audio/mpeg") != 0 &&
+		    strcmp(magic_mime, "audio/ogg") != 0 &&
+		    strcmp(magic_mime, "audio/x-m4a") != 0 &&
+		    strcmp(magic_mime, "video/mp4") != 0) {
+		    	fprintf(stderr, "%s: not a supported media file\n", argv[i]);
 			goto next;
 		}
+#endif /* HAVE_MAGIC */
 
-		/* only flac, mp3 & ogg/opus files contain artwork, so ignore others */
-		if (strcmp(pFormatCtx->iformat->name, "flac") != 0 &&
-		    strcmp(pFormatCtx->iformat->name, "mp3") != 0 &&
-		    strcmp(pFormatCtx->iformat->name, "ogg") != 0) {
-			fprintf(stderr, "%s: not a supported media file\n", argv[i]);
+		if (avformat_open_input(&pFormatCtx, argv[i], NULL, NULL) != 0) {
+			fprintf(stderr, "%s: failed to open file for reading", argv[i]);
 			goto next;
 		}
 
@@ -81,6 +117,13 @@ next:
 		avformat_close_input(&pFormatCtx);
 	}
 	avformat_free_context(pFormatCtx);
+
+out30:
+#ifdef HAVE_MAGIC
+	if (magic != NULL)
+		magic_close(magic);
+out40:
+#endif /* HAVE_MAGIC */
 
 	return EXIT_SUCCESS;
 }

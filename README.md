@@ -18,6 +18,7 @@ Requirements
 
 To compile and run `extract-artwork` you need:
 
+* [file ↗️](https://www.darwinsys.com/file/) for `libmagic`
 * [libav ↗️](https://libav.org/) or [ffmpeg ↗️](https://www.ffmpeg.org/)
 * [markdown ↗️](https://daringfireball.net/projects/markdown/) (HTML documentation)
 

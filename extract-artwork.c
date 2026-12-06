@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
 	program = argv[0];
 
 	if (argc < 2) {
-		printf("usage: %s file1.mp3 [file2.mp3 ...]\n", argv[0]);
+		printf("usage: %s file1.mp3 [file2.mp3 ...]\n", program);
 		return EXIT_FAILURE;
 	}
 
@@ -68,10 +68,11 @@ int main(int argc, char **argv) {
 	pFormatCtx = avformat_alloc_context();
 
 	for (i = 1; i < argc; i++) {
+		const char *file = argv[i];
 #ifdef HAVE_MAGIC
 		const char *magic_mime;
 
-		if ((magic_mime = magic_file(magic, argv[i])) == NULL) {
+		if ((magic_mime = magic_file(magic, file)) == NULL) {
 			fprintf(stderr, "%s: We did not get a MIME type...\n", program);
 			goto next;
 		} 
@@ -83,13 +84,13 @@ int main(int argc, char **argv) {
 		    strcmp(magic_mime, "audio/ogg") != 0 &&
 		    strcmp(magic_mime, "audio/x-m4a") != 0 &&
 		    strcmp(magic_mime, "video/mp4") != 0) {
-		    	fprintf(stderr, "%s: not a supported media file\n", argv[i]);
+			fprintf(stderr, "%s: not a supported media file\n", file);
 			goto next;
 		}
 #endif /* HAVE_MAGIC */
 
-		if (avformat_open_input(&pFormatCtx, argv[i], NULL, NULL) != 0) {
-			fprintf(stderr, "%s: failed to open file for reading", argv[i]);
+		if (avformat_open_input(&pFormatCtx, file, NULL, NULL) != 0) {
+			fprintf(stderr, "%s: failed to open file for reading: %s\n", program, file);
 			goto next;
 		}
 
@@ -98,16 +99,16 @@ int main(int argc, char **argv) {
 			if (pFormatCtx->streams[j]->disposition & AV_DISPOSITION_ATTACHED_PIC) {
 				pkt = pFormatCtx->streams[j]->attached_pic;
 
-				album_art_file = malloc(strlen(argv[i]) + 9);
-				sprintf(album_art_file, "%s.%03u.jpg", argv[i], j);
+				album_art_file = malloc(strlen(file) + 9);
+				sprintf(album_art_file, "%s.%03u.jpg", file, j);
 
-				printf("%s: found artwork, writing to file %s\n", argv[i], album_art_file);
+				printf("%s: found artwork in '%s', writing to file: %s\n", program, file, album_art_file);
 
 				if ((album_art = fopen(album_art_file, "wb")) == NULL)
-					fprintf(stderr, "%s: failed to open file for writing\n", album_art_file);
+					fprintf(stderr, "%s: failed to open file for writing: %s\n", program, album_art_file);
 
 				if (fwrite(pkt.data, pkt.size, 1, album_art) != 1)
-					fprintf(stderr, "%s: failed to write to file\n", album_art_file);
+					fprintf(stderr, "%s: failed to write to file: %s\n", program, album_art_file);
 
 				fclose(album_art);
 				free(album_art_file);
